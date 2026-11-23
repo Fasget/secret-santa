@@ -1,0 +1,6 @@
+project_id = "secret-santa"
+
+[functions.secret-santa]
+# Вход участников анонимный, поэтому gateway не требует JWT Supabase Auth.
+# Каждое действие проверяет длинный одноразовый токен участника или администратора.
+verify_jwt = false
