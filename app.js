@@ -56,6 +56,8 @@
         NOT_ENOUGH_PARTICIPANTS: "Для жеребьёвки нужно хотя бы два участника.",
         INVALID_INPUT: "Проверь введённые данные.",
         ADMIN_INVALID: "Не удалось подтвердить права администратора. Открой комнату на устройстве, где она была создана."
+        CANNOT_REMOVE_ADMIN: "Нельзя удалить организатора комнаты.",
+        PARTICIPANT_NOT_FOUND: "Участник уже удалён или не найден."
       };
       throw new Error(messages[data.code] || data.message || "Что-то пошло не так. Попробуй ещё раз.");
     }
@@ -305,7 +307,21 @@
             ${!isReady ? `<button class="button" id="start-draw" type="button" ${canStart ? "" : "disabled title=\"Нужно минимум два участника\""}>${canStart ? "Начать жеребьёвку ✳" : "Нужно 2 участника"}</button>` : '<span class="status ready">Распределение завершено</span>'}
           </div>
         </div>
-        <ul class="participant-list">${currentAdminState.participants.map((person) => `<li>${escapeHtml(person.name)}</li>`).join("")}</ul>
+        <ul class="participant-list">
+         ${currentAdminState.participants.map((person) => `
+          <li>
+           <span>${escapeHtml(person.name)}</span>
+            ${!isReady && person.id !== currentAdminState.admin_participant_id ? `
+             <button
+              class="button ghost"
+              type="button"
+              data-remove-participant="${escapeHtml(person.id)}"
+              style="margin-left:10px;padding:6px 12px;font-size:12px"
+             >Удалить</button>
+           ` : ""}
+          </li>
+         `).join("")}
+        </ul>
         <div class="invite-row">
           <div class="invite-url">${escapeHtml(roomUrl(roomCode))}</div>
           <button class="button ghost" id="copy-invite-small" type="button">Копировать</button>
@@ -374,6 +390,35 @@
       const copyTwo = document.getElementById("copy-invite-small");
       copyOne?.addEventListener("click", () => copyText(invite, copyOne));
       copyTwo?.addEventListener("click", () => copyText(invite, copyTwo));
+      document.querySelectorAll("[data-remove-participant]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const participantId = button.dataset.removeParticipant;
+          const participant = currentAdminState.participants.find(
+            (person) => person.id === participantId
+          );
+
+          if (!participant) return;
+
+          if (!window.confirm(
+            `Удалить участника «${participant.name}» из комнаты? Это действие нельзя отменить.`
+          )) return;
+
+          button.disabled = true;
+          button.textContent = "Удаляем…";
+
+          try {
+            await api("remove_participant", {
+              room_code: roomCode,
+              admin_token: currentTokens.adminToken,
+              participant_id: participantId
+            });
+
+            await loadRoom("Участник удалён.", "success");
+          } catch (error) {
+            await loadRoom(error.message);
+          }
+        });
+      });
       document.getElementById("start-draw")?.addEventListener("click", async (event) => {
         const button = event.currentTarget;
         if (!window.confirm("Запустить жеребьёвку? После этого новые участники не смогут присоединиться, а пары изменить будет нельзя.")) return;
